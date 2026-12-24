@@ -2,6 +2,7 @@ import * as duckdb from '@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import { decode, loadSql } from '../upload/readFile';
 import { profileTable, type Row } from './profile';
 
 const require = createRequire(import.meta.url);
@@ -46,5 +47,30 @@ describe('profileTable', () => {
     expect(messy.duplicatesIgnoringId).toBe(1);
     expect(messy.columns[2]!.excluded).toBe(2);
     expect(messy.columns[2]!.stats.mean).toBe(5);
+
+    const load = async (name: string) => {
+      const bytes = readFileSync(`tests/fixtures/${name}.csv`);
+      db.registerFileText(name, decode(new Uint8Array(bytes).buffer));
+      await query(loadSql(name));
+      return profileTable(query);
+    };
+    for (const [name, rows, cols] of [
+      ['clean', 3, 2],
+      ['semicolon', 2, 2],
+      ['bom_utf8', 2, 2],
+      ['quoted_newline', 2, 2],
+      ['header_only', 0, 2],
+    ] as const) {
+      const p = await load(name);
+      expect([name, p.rows, p.columns.length]).toEqual([name, rows, cols]);
+    }
+    expect((await load('bom_utf8')).columns[0]!.name).toBe('name');
+    const nulls = await load('nulls');
+    const [check] = await query(
+      'SELECT count(*)::DOUBLE AS n FROM data WHERE score IS NULL',
+    );
+    expect(nulls.columns[1]!.nulls).toBe(check!.n);
+    expect((await load('mixed_types')).columns[0]!.numberLike).toBe(3);
+    expect((await load('dates_ambiguous')).columns[0]!.type).toBe('text');
   }, 30000);
 });

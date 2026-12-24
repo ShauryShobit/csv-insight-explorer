@@ -40,3 +40,12 @@ export function toMarkdown(fileName: string, profile: Profile, flags: Flag[]): s
     ].join('\n'),
   ].join('\n\n');
 }
+
+export function download(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', text]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

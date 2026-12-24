@@ -6,7 +6,7 @@ import { useStore } from './features/upload/store';
 import { SqlBox } from './features/sql/SqlBox';
 
 export function App() {
-  const { status, fileName, message, profile } = useStore();
+  const { status, fileName, message, profile, cancel } = useStore();
   return (
     <main className="mx-auto max-w-5xl p-6">
       <h1 className="text-3xl font-bold">CSV Insight Explorer</h1>
@@ -17,6 +17,11 @@ export function App() {
         {status === 'done' && `Loaded ${fileName}`}
         {status === 'error' && message}
       </p>
+      {status === 'loading' && (
+        <button type="button" className="rounded border px-3 py-1" onClick={cancel}>
+          Cancel
+        </button>
+      )}
       {profile && (
         <div key={fileName}>
           <ExportBar profile={profile} fileName={fileName} />

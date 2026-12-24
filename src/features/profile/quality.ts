@@ -27,6 +27,17 @@ export function qualityFlags(profile: Profile): Flag[] {
     const n = `Column "${c.name}"`;
     const col = `"${c.name.replaceAll('"', '""')}"`;
     const where = (test: string) => `SELECT * FROM data WHERE ${test}`;
+    if (c.numberLike > 0)
+      add(
+        'warning',
+        `${n} mixes types: ${formatNumber(c.numberLike)} values are numbers and the rest are text.`,
+        where(`${col} IS NOT NULL AND try_cast(${col} AS DOUBLE) IS NULL`),
+      );
+    if (Number(c.stats['largest gap (days)']) > 31)
+      add(
+        'info',
+        `${n} has a gap of ${c.stats['largest gap (days)']} days between dates.`,
+      );
     if (c.caseVariants > 0)
       add(
         'warning',

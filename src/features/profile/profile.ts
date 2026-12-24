@@ -12,6 +12,7 @@ export interface Column {
   untidy: number;
   excluded: number;
   caseVariants: number;
+  numberLike: number;
 }
 export interface Profile {
   rows: number;
@@ -49,6 +50,7 @@ export async function profileTable(query: Query): Promise<Profile> {
         count(${c}) FILTER (regexp_full_match(${c}::VARCHAR, '\\d{4}-\\d{2}-\\d{2}')
           AND try_cast(${c}::VARCHAR AS DATE) IS NOT NULL)::DOUBLE AS isodates,
         (count(DISTINCT trim(${c}::VARCHAR)) - count(DISTINCT lower(trim(${c}::VARCHAR))))::DOUBLE AS variants,
+        count(try_cast(${c}::VARCHAR AS DOUBLE))::DOUBLE AS numberlike,
         count(${c})::DOUBLE AS filled
        FROM data`,
     );
@@ -70,16 +72,19 @@ export async function profileTable(query: Query): Promise<Profile> {
     }
     let statsSql = '';
     if (type === 'integer' || type === 'decimal') {
-      statsSql = `WITH q AS (SELECT quantile_cont(${c}, 0.25) AS a, quantile_cont(${c}, 0.75) AS b FROM ${source})
+      statsSql = `WITH q AS (SELECT quantile_cont(${c}, 0.25) AS __lo, quantile_cont(${c}, 0.75) AS __hi FROM ${source})
         SELECT min(${c})::DOUBLE AS min, max(${c})::DOUBLE AS max, avg(${c})::DOUBLE AS mean,
           median(${c})::DOUBLE AS median, stddev_samp(${c})::DOUBLE AS std,
-          any_value(q.a)::DOUBLE AS q1, any_value(q.b)::DOUBLE AS q3,
-          count(*) FILTER (${c} < q.a - 1.5*(q.b-q.a) OR ${c} > q.b + 1.5*(q.b-q.a))::DOUBLE AS outliers,
+          any_value(q.__lo)::DOUBLE AS q1, any_value(q.__hi)::DOUBLE AS q3,
+          count(*) FILTER (${c} < q.__lo - 1.5*(q.__hi-q.__lo) OR ${c} > q.__hi + 1.5*(q.__hi-q.__lo))::DOUBLE AS outliers,
           count(*) FILTER (${c} = 0)::DOUBLE AS zeros,
           count(*) FILTER (${c} < 0)::DOUBLE AS negatives
         FROM ${source}, q`;
     } else if (type === 'date') {
-      statsSql = `SELECT min(${c})::VARCHAR AS min, max(${c})::VARCHAR AS max FROM data`;
+      statsSql = `WITH d AS (SELECT DISTINCT ${c}::DATE AS day FROM data WHERE ${c} IS NOT NULL),
+        g AS (SELECT day, day - lag(day) OVER (ORDER BY day) AS gap FROM d)
+        SELECT min(day)::VARCHAR AS min, max(day)::VARCHAR AS max,
+          max(gap)::DOUBLE AS "largest gap (days)" FROM g`;
     } else if (type === 'text') {
       statsSql = `SELECT min(length(${c}))::DOUBLE AS "min length",
         max(length(${c}))::DOUBLE AS "max length" FROM data`;
@@ -103,6 +108,13 @@ export async function profileTable(query: Query): Promise<Profile> {
       untidy: Number(base.untidy),
       excluded,
       caseVariants: Number(base.variants),
+      // Set only for text columns that are mostly, but not wholly, numbers.
+      numberLike:
+        type === 'text' &&
+        Number(base.numberlike) * 2 >= Number(base.filled) &&
+        Number(base.numberlike) < Number(base.filled)
+          ? Number(base.numberlike)
+          : 0,
       stats,
       top: top.map((r) => ({ value: String(r.value), count: Number(r.count) })),
     });

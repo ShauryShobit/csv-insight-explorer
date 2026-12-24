@@ -1,11 +1,13 @@
 import { sql } from '@codemirror/lang-sql';
 import { basicSetup, EditorView } from 'codemirror';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { runQuery } from '../../workers/duckdb.worker';
+import { cancelQuery, runCancellable } from '../../workers/duckdb.worker';
+import { download, toCsv } from '../export/export';
 import { quote } from '../charts/data';
 import { bars, EChart } from '../charts/EChart';
 import type { Profile, Row } from '../profile/profile';
 import { limitedSelect } from './guard';
+import { ResultTable } from './ResultTable';
 
 const LIMIT = 1000;
 
@@ -14,6 +16,8 @@ export function SqlBox({ profile }: { profile: Profile }) {
   const view = useRef<EditorView>(null);
   const [rows, setRows] = useState<Row[]>();
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lastSql, setLastSql] = useState('');
 
   useEffect(() => {
     view.current = new EditorView({
@@ -44,12 +48,21 @@ export function SqlBox({ profile }: { profile: Profile }) {
 
   const run = async () => {
     setError('');
+    setBusy(true);
+    const text = view.current!.state.doc.toString();
     try {
-      setRows(await runQuery(limitedSelect(view.current!.state.doc.toString(), LIMIT)));
+      setRows(await runCancellable(limitedSelect(text, LIMIT)));
+      setLastSql(text);
     } catch (e) {
       setRows(undefined);
       setError(e instanceof Error ? e.message : String(e));
     }
+    setBusy(false);
+  };
+
+  const exportAll = async () => {
+    const all = await runCancellable(limitedSelect(lastSql, Number.MAX_SAFE_INTEGER));
+    if (all[0]) download('query-result.csv', toCsv(Object.keys(all[0]), all));
   };
 
   const headers = rows?.[0] ? Object.keys(rows[0]) : [];
@@ -93,9 +106,28 @@ export function SqlBox({ profile }: { profile: Profile }) {
         type="button"
         className="mt-2 rounded border px-4 py-1 font-semibold"
         onClick={run}
+        disabled={busy}
       >
         Run query
       </button>
+      {busy && (
+        <button
+          type="button"
+          className="ml-2 rounded border px-3 py-1"
+          onClick={() => void cancelQuery()}
+        >
+          Cancel query
+        </button>
+      )}
+      {rows?.[0] && (
+        <button
+          type="button"
+          className="ml-2 rounded border px-3 py-1"
+          onClick={() => void exportAll()}
+        >
+          Download full result
+        </button>
+      )}
       <p role="alert">{error}</p>
       {rows && (
         <p className="text-sm">
@@ -103,32 +135,7 @@ export function SqlBox({ profile }: { profile: Profile }) {
         </p>
       )}
       {chart && <EChart option={chart} label="Chart of the query result" />}
-      {headers.length > 0 && (
-        <div className="max-h-96 overflow-auto">
-          <table className="text-left text-sm">
-            <thead>
-              <tr>
-                {headers.map((h) => (
-                  <th key={h} className="border-b p-2">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows!.map((r, i) => (
-                <tr key={i} className="border-b">
-                  {headers.map((h) => (
-                    <td key={h} className="max-w-xs truncate p-2">
-                      {r[h] === null ? 'NULL' : String(r[h])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {headers.length > 0 && <ResultTable headers={headers} rows={rows!} />}
     </section>
   );
 }

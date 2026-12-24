@@ -3,16 +3,7 @@ import { runQuery } from '../../workers/duckdb.worker';
 import { quote } from '../charts/data';
 import type { Profile } from '../profile/profile';
 import { qualityFlags } from '../profile/quality';
-import { toCsv, toMarkdown } from './export';
-
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', text]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+import { download, toCsv, toMarkdown } from './export';
 
 export function ExportBar({ profile, fileName }: { profile: Profile; fileName: string }) {
   const [dedupe, setDedupe] = useState(false);

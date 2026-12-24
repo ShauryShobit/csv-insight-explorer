@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { loadAndProfile } from '../../workers/duckdb.worker';
+import { loadAndProfile, stopDatabase } from '../../workers/duckdb.worker';
 import type { Profile } from '../profile/profile';
 
 interface State {
@@ -8,12 +8,21 @@ interface State {
   message: string;
   profile?: Profile;
   load: (file: File) => Promise<void>;
+  cancel: () => void;
 }
+
+// Raised on cancel, so a stopped load cannot overwrite the screen later.
+let run = 0;
 
 export const useStore = create<State>((set, get) => ({
   status: 'idle',
   fileName: '',
   message: '',
+  cancel: () => {
+    run++;
+    void stopDatabase();
+    set({ status: 'idle', profile: undefined });
+  },
   load: async (file) => {
     if (get().status === 'loading') return;
     const fail = (message: string) =>
@@ -28,10 +37,13 @@ export const useStore = create<State>((set, get) => ({
     )
       return;
     set({ status: 'loading', fileName: file.name, message: '', profile: undefined });
+    const mine = ++run;
     try {
-      set({ status: 'done', profile: await loadAndProfile(file) });
+      const profile = await loadAndProfile(file);
+      if (mine === run) set({ status: 'done', profile });
     } catch (error) {
-      fail(`Could not read this file. ${error instanceof Error ? error.message : ''}`);
+      if (mine === run)
+        fail(`Could not read this file. ${error instanceof Error ? error.message : ''}`);
     }
   },
 }));
