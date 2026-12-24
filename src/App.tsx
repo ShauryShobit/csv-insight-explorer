@@ -1,6 +1,8 @@
+import { Charts } from './features/charts/Charts';
 import { ProfileView } from './features/profile/ProfileView';
 import { Dropzone } from './features/upload/Dropzone';
 import { useStore } from './features/upload/store';
+import { SqlBox } from './features/sql/SqlBox';
 
 export function App() {
   const { status, fileName, message, profile } = useStore();
@@ -14,7 +16,13 @@ export function App() {
         {status === 'done' && `Loaded ${fileName}`}
         {status === 'error' && message}
       </p>
-      {profile && <ProfileView profile={profile} />}
+      {profile && (
+        <div key={fileName}>
+          <ProfileView profile={profile} />
+          <Charts profile={profile} />
+          <SqlBox profile={profile} />
+        </div>
+      )}
     </main>
   );
 }

@@ -4,30 +4,27 @@ import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
 import wasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import { profileTable, type Profile, type Row } from '../features/profile/profile';
 
-let ready: Promise<duckdb.AsyncDuckDB> | undefined;
+let db: duckdb.AsyncDuckDB | undefined;
+let connection: duckdb.AsyncDuckDBConnection | undefined;
 
-function start() {
-  ready ??= (async () => {
-    const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
-    await db.instantiate(wasmUrl);
-    return db;
-  })();
-  return ready;
+export async function runQuery(sql: string): Promise<Row[]> {
+  if (!connection) throw new Error('Load a file first.');
+  return (await connection.query(sql)).toArray().map((r) => r.toJSON() as Row);
 }
 
 export async function loadAndProfile(file: File): Promise<Profile> {
-  const db = await start();
+  // A fresh database per file, because the lock below cannot be undone.
+  await db?.terminate();
+  connection = undefined;
+  db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
+  await db.instantiate(wasmUrl);
   await db.registerFileText('input.csv', await file.text());
-  const connection = await db.connect();
-  const query = async (sql: string): Promise<Row[]> =>
-    (await connection.query(sql)).toArray().map((r) => r.toJSON() as Row);
-  try {
-    // Dates are read as text so that dd/mm and mm/dd are never guessed.
-    await query(`CREATE OR REPLACE TABLE data AS SELECT * FROM read_csv('input.csv',
-      header = true, sample_size = -1,
-      auto_type_candidates = ['BOOLEAN','BIGINT','DOUBLE','VARCHAR'])`);
-    return await profileTable(query);
-  } finally {
-    await connection.close();
-  }
+  connection = await db.connect();
+  // Dates are read as text so that dd/mm and mm/dd are never guessed.
+  await runQuery(`CREATE TABLE data AS SELECT * FROM read_csv('input.csv',
+    header = true, sample_size = -1,
+    auto_type_candidates = ['BOOLEAN','BIGINT','DOUBLE','VARCHAR'])`);
+  // From here on, queries cannot reach files or the network.
+  await runQuery('SET enable_external_access = false');
+  return profileTable(runQuery);
 }
