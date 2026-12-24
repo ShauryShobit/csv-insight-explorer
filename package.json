@@ -19,6 +19,7 @@
   "dependencies": {
     "@codemirror/lang-sql": "6.10.0",
     "@duckdb/duckdb-wasm": "1.32.0",
+    "@tanstack/react-virtual": "3.14.33",
     "codemirror": "6.0.2",
     "echarts": "6.1.0",
     "react": "19.3.1",
