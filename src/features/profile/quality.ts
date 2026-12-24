@@ -4,13 +4,14 @@ import type { Profile } from './profile';
 export interface Flag {
   severity: 'critical' | 'warning' | 'info';
   text: string;
+  sql?: string;
 }
 
 export function qualityFlags(profile: Profile): Flag[] {
   const { rows, duplicates, columns } = profile;
   const flags: Flag[] = [];
-  const add = (severity: Flag['severity'], text: string) =>
-    flags.push({ severity, text });
+  const add = (severity: Flag['severity'], text: string, sql?: string) =>
+    flags.push({ severity, text, sql });
   if (rows === 0) add('critical', 'The file has a header but no data rows.');
   if (duplicates > 0)
     add(
@@ -24,10 +25,19 @@ export function qualityFlags(profile: Profile): Flag[] {
     );
   for (const c of columns) {
     const n = `Column "${c.name}"`;
+    const col = `"${c.name.replaceAll('"', '""')}"`;
+    const where = (test: string) => `SELECT * FROM data WHERE ${test}`;
+    if (c.caseVariants > 0)
+      add(
+        'warning',
+        `${n} has ${formatNumber(c.caseVariants)} values that differ only by upper or lower case.`,
+        `SELECT lower(trim(${col})) AS value, count(DISTINCT trim(${col})) AS spellings FROM data GROUP BY 1 HAVING count(DISTINCT trim(${col})) > 1`,
+      );
     if (c.nulls > 0)
       add(
         c.nulls / rows >= 0.5 ? 'critical' : 'warning',
         `${n} has ${formatPercent(c.nulls, rows)} missing values (${formatNumber(c.nulls)} of ${formatNumber(rows)} rows).`,
+        where(`${col} IS NULL`),
       );
     if (rows > 1 && c.distinct === 1 && c.nulls === 0)
       add('info', `${n} has one value only.`);
@@ -37,11 +47,15 @@ export function qualityFlags(profile: Profile): Flag[] {
       add(
         'warning',
         `${n} has ${formatNumber(c.sentinels)} possible placeholder values (such as N/A, -1 or Unknown).`,
+        where(
+          `lower(trim(${col}::VARCHAR)) IN ('n/a','na','null','-1','-1.0','9999','unknown','unknown / non-applicable')`,
+        ),
       );
     if (c.untidy > 0)
       add(
         'warning',
         `${n} has ${formatNumber(c.untidy)} values with extra spaces at the start or end.`,
+        where(`${col}::VARCHAR <> trim(${col}::VARCHAR)`),
       );
   }
   const order = { critical: 0, warning: 1, info: 2 };

@@ -11,6 +11,7 @@ export interface Column {
   sentinels: number;
   untidy: number;
   excluded: number;
+  caseVariants: number;
 }
 export interface Profile {
   rows: number;
@@ -47,6 +48,7 @@ export async function profileTable(query: Query): Promise<Profile> {
         count(*) FILTER (${c}::VARCHAR <> trim(${c}::VARCHAR))::DOUBLE AS untidy,
         count(${c}) FILTER (regexp_full_match(${c}::VARCHAR, '\\d{4}-\\d{2}-\\d{2}')
           AND try_cast(${c}::VARCHAR AS DATE) IS NOT NULL)::DOUBLE AS isodates,
+        (count(DISTINCT trim(${c}::VARCHAR)) - count(DISTINCT lower(trim(${c}::VARCHAR))))::DOUBLE AS variants,
         count(${c})::DOUBLE AS filled
        FROM data`,
     );
@@ -100,6 +102,7 @@ export async function profileTable(query: Query): Promise<Profile> {
       sentinels: Number(base.sentinels),
       untidy: Number(base.untidy),
       excluded,
+      caseVariants: Number(base.variants),
       stats,
       top: top.map((r) => ({ value: String(r.value), count: Number(r.count) })),
     });

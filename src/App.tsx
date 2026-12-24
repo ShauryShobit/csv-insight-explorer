@@ -1,4 +1,5 @@
 import { Charts } from './features/charts/Charts';
+import { ExportBar } from './features/export/ExportBar';
 import { ProfileView } from './features/profile/ProfileView';
 import { Dropzone } from './features/upload/Dropzone';
 import { useStore } from './features/upload/store';
@@ -18,6 +19,7 @@ export function App() {
       </p>
       {profile && (
         <div key={fileName}>
+          <ExportBar profile={profile} fileName={fileName} />
           <ProfileView profile={profile} />
           <Charts profile={profile} />
           <SqlBox profile={profile} />

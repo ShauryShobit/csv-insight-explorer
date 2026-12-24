@@ -18,6 +18,12 @@ export function ProfileView({ profile }: { profile: Profile }) {
         {qualityFlags(profile).map((f) => (
           <li key={f.text}>
             <strong>{f.severity}:</strong> {f.text}
+            {f.sql && (
+              <details className="print:hidden">
+                <summary className="cursor-pointer text-sm">Evidence query</summary>
+                <code className="text-sm break-all">{f.sql}</code>
+              </details>
+            )}
           </li>
         ))}
       </ul>
