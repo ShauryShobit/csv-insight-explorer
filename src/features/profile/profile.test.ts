@@ -37,5 +37,14 @@ describe('profileTable', () => {
     expect(amount!.nulls).toBe(2);
     expect(amount!.stats.mean).toBe(15);
     expect(joined!.type).toBe('date');
+    expect(profile.duplicatesIgnoringId).toBe(0);
+
+    await query(`CREATE OR REPLACE TABLE data AS SELECT * FROM
+      (VALUES (0, 'a', -1), (1, 'a', -1), (2, 'b', 5)) t("index", name, score)`);
+    const messy = await profileTable(query);
+    expect(messy.duplicates).toBe(0);
+    expect(messy.duplicatesIgnoringId).toBe(1);
+    expect(messy.columns[2]!.excluded).toBe(2);
+    expect(messy.columns[2]!.stats.mean).toBe(5);
   }, 30000);
 });

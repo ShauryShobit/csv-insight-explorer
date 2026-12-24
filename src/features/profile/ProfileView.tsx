@@ -5,6 +5,8 @@ import { qualityFlags } from './quality';
 const show = (value: number | string) =>
   typeof value === 'number' ? formatNumber(value) : value;
 
+const short = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` : text);
+
 export function ProfileView({ profile }: { profile: Profile }) {
   return (
     <section className="mt-6">
@@ -43,16 +45,26 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 <td className="p-2">{formatPercent(c.nulls, profile.rows)}</td>
                 <td className="p-2">{formatNumber(c.distinct)}</td>
                 <td className="p-2">
+                  {c.excluded > 0 && (
+                    <div className="font-semibold">
+                      {formatNumber(c.excluded)} × -1 left out
+                    </div>
+                  )}
                   {Object.entries(c.stats).map(([k, v]) => (
                     <div key={k}>
-                      {k}: {show(v)}
+                      {k}:{' '}
+                      {/^(integer)$/.test(c.type) &&
+                      /year|founded/i.test(c.name) &&
+                      ['min', 'max', 'median', 'q1', 'q3'].includes(k)
+                        ? String(v)
+                        : show(v)}
                     </div>
                   ))}
                 </td>
                 <td className="p-2">
                   {c.top.slice(0, 3).map((t) => (
                     <div key={t.value}>
-                      {t.value} ({formatNumber(t.count)})
+                      {short(t.value)} ({formatNumber(t.count)})
                     </div>
                   ))}
                 </td>

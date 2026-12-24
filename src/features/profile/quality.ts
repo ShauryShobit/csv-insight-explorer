@@ -6,7 +6,8 @@ export interface Flag {
   text: string;
 }
 
-export function qualityFlags({ rows, duplicates, columns }: Profile): Flag[] {
+export function qualityFlags(profile: Profile): Flag[] {
+  const { rows, duplicates, columns } = profile;
   const flags: Flag[] = [];
   const add = (severity: Flag['severity'], text: string) =>
     flags.push({ severity, text });
@@ -15,6 +16,11 @@ export function qualityFlags({ rows, duplicates, columns }: Profile): Flag[] {
     add(
       'warning',
       `${formatNumber(duplicates)} rows are exact copies of an earlier row.`,
+    );
+  if (profile.duplicatesIgnoringId > duplicates)
+    add(
+      'warning',
+      `${formatNumber(profile.duplicatesIgnoringId)} rows repeat an earlier row when the ID column "${profile.idColumn}" is ignored.`,
     );
   for (const c of columns) {
     const n = `Column "${c.name}"`;
@@ -30,7 +36,7 @@ export function qualityFlags({ rows, duplicates, columns }: Profile): Flag[] {
     if (c.sentinels > 0)
       add(
         'warning',
-        `${n} has ${formatNumber(c.sentinels)} possible placeholder values (N/A, null, -1, 9999).`,
+        `${n} has ${formatNumber(c.sentinels)} possible placeholder values (such as N/A, -1 or Unknown).`,
       );
     if (c.untidy > 0)
       add(

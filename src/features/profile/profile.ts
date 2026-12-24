@@ -10,10 +10,13 @@ export interface Column {
   top: { value: string; count: number }[];
   sentinels: number;
   untidy: number;
+  excluded: number;
 }
 export interface Profile {
   rows: number;
   duplicates: number;
+  duplicatesIgnoringId: number;
+  idColumn?: string;
   columns: Column[];
 }
 
@@ -40,7 +43,7 @@ export async function profileTable(query: Query): Promise<Profile> {
     const base = await one(
       `SELECT (count(*) - count(${c}))::DOUBLE AS nulls,
         count(DISTINCT ${c})::DOUBLE AS "distinct",
-        count(*) FILTER (lower(trim(${c}::VARCHAR)) IN ('n/a','na','null','-1','9999'))::DOUBLE AS sentinels,
+        count(*) FILTER (lower(trim(${c}::VARCHAR)) IN ('n/a','na','null','-1','9999','unknown','unknown / non-applicable'))::DOUBLE AS sentinels,
         count(*) FILTER (${c}::VARCHAR <> trim(${c}::VARCHAR))::DOUBLE AS untidy,
         count(${c}) FILTER (regexp_full_match(${c}::VARCHAR, '\\d{4}-\\d{2}-\\d{2}')
           AND try_cast(${c}::VARCHAR AS DATE) IS NOT NULL)::DOUBLE AS isodates,
@@ -50,16 +53,29 @@ export async function profileTable(query: Query): Promise<Profile> {
     if (type === 'text' && Number(base.filled) > 0 && base.isodates === base.filled) {
       type = 'date';
     }
+    // -1 is a "no data" code only if every other value is above zero.
+    let source = 'data';
+    let excluded = 0;
+    if (type === 'integer' || type === 'decimal') {
+      const code = await one(
+        `SELECT count(*) FILTER (${c} = -1)::DOUBLE AS n,
+          count(*) FILTER (${c} <> -1 AND ${c} <= 0)::DOUBLE AS others FROM data`,
+      );
+      if (Number(code.n) > 0 && Number(code.others) === 0) {
+        excluded = Number(code.n);
+        source = `(SELECT ${c} FROM data WHERE ${c} <> -1)`;
+      }
+    }
     let statsSql = '';
     if (type === 'integer' || type === 'decimal') {
-      statsSql = `WITH q AS (SELECT quantile_cont(${c}, 0.25) AS a, quantile_cont(${c}, 0.75) AS b FROM data)
+      statsSql = `WITH q AS (SELECT quantile_cont(${c}, 0.25) AS a, quantile_cont(${c}, 0.75) AS b FROM ${source})
         SELECT min(${c})::DOUBLE AS min, max(${c})::DOUBLE AS max, avg(${c})::DOUBLE AS mean,
           median(${c})::DOUBLE AS median, stddev_samp(${c})::DOUBLE AS std,
           any_value(q.a)::DOUBLE AS q1, any_value(q.b)::DOUBLE AS q3,
           count(*) FILTER (${c} < q.a - 1.5*(q.b-q.a) OR ${c} > q.b + 1.5*(q.b-q.a))::DOUBLE AS outliers,
           count(*) FILTER (${c} = 0)::DOUBLE AS zeros,
           count(*) FILTER (${c} < 0)::DOUBLE AS negatives
-        FROM data, q`;
+        FROM ${source}, q`;
     } else if (type === 'date') {
       statsSql = `SELECT min(${c})::VARCHAR AS min, max(${c})::VARCHAR AS max FROM data`;
     } else if (type === 'text') {
@@ -83,9 +99,27 @@ export async function profileTable(query: Query): Promise<Profile> {
       distinct: Number(base.distinct),
       sentinels: Number(base.sentinels),
       untidy: Number(base.untidy),
+      excluded,
       stats,
       top: top.map((r) => ({ value: String(r.value), count: Number(r.count) })),
     });
   }
-  return { rows: Number(rows), duplicates: Number(rows) - Number(uniques), columns };
+  const id = columns.find(
+    (x) =>
+      /^(index|id|column0+|sr\.? ?no\.?)$/i.test(x.name) && x.distinct === Number(rows),
+  )?.name;
+  let duplicatesIgnoringId = 0;
+  if (id && columns.length > 1) {
+    const rest = await one(
+      `SELECT count(*)::DOUBLE AS n FROM (SELECT DISTINCT * EXCLUDE (${quote(id)}) FROM data)`,
+    );
+    duplicatesIgnoringId = Number(rows) - Number(rest.n);
+  }
+  return {
+    rows: Number(rows),
+    duplicates: Number(rows) - Number(uniques),
+    duplicatesIgnoringId,
+    idColumn: id,
+    columns,
+  };
 }
