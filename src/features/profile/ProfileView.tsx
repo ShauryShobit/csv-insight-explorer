@@ -1,0 +1,66 @@
+import { formatNumber, formatPercent } from '../../lib/format';
+import type { Profile } from './profile';
+import { qualityFlags } from './quality';
+
+const show = (value: number | string) =>
+  typeof value === 'number' ? formatNumber(value) : value;
+
+export function ProfileView({ profile }: { profile: Profile }) {
+  return (
+    <section className="mt-6">
+      <p className="font-semibold">
+        {formatNumber(profile.rows)} rows, {formatNumber(profile.columns.length)} columns
+      </p>
+      <h2 className="mt-4 text-xl font-bold">Quality findings</h2>
+      <ul className="mt-2 list-disc pl-5">
+        {qualityFlags(profile).map((f) => (
+          <li key={f.text}>
+            <strong>{f.severity}:</strong> {f.text}
+          </li>
+        ))}
+      </ul>
+      <h2 className="mt-4 text-xl font-bold">Columns</h2>
+      <div className="overflow-x-auto">
+        <table className="mt-2 w-full text-left text-sm">
+          <thead>
+            <tr>
+              {['Name', 'Type', 'Missing', 'Distinct', 'Statistics', 'Top values'].map(
+                (h) => (
+                  <th key={h} className="border-b p-2">
+                    {h}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {profile.columns.map((c) => (
+              <tr key={c.name} className="border-b align-top">
+                <th scope="row" className="p-2">
+                  {c.name}
+                </th>
+                <td className="p-2">{c.type}</td>
+                <td className="p-2">{formatPercent(c.nulls, profile.rows)}</td>
+                <td className="p-2">{formatNumber(c.distinct)}</td>
+                <td className="p-2">
+                  {Object.entries(c.stats).map(([k, v]) => (
+                    <div key={k}>
+                      {k}: {show(v)}
+                    </div>
+                  ))}
+                </td>
+                <td className="p-2">
+                  {c.top.slice(0, 3).map((t) => (
+                    <div key={t.value}>
+                      {t.value} ({formatNumber(t.count)})
+                    </div>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
