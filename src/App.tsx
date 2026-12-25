@@ -1,9 +1,16 @@
-import { Charts } from './features/charts/Charts';
+import { lazy, Suspense } from 'react';
 import { ExportBar } from './features/export/ExportBar';
 import { ProfileView } from './features/profile/ProfileView';
 import { Dropzone } from './features/upload/Dropzone';
 import { useStore } from './features/upload/store';
-import { SqlBox } from './features/sql/SqlBox';
+
+// Charts and the SQL editor are large, so they download only after a file is loaded.
+const Charts = lazy(() =>
+  import('./features/charts/Charts').then((m) => ({ default: m.Charts })),
+);
+const SqlBox = lazy(() =>
+  import('./features/sql/SqlBox').then((m) => ({ default: m.SqlBox })),
+);
 
 export function App() {
   const { status, fileName, message, profile, cancel } = useStore();
@@ -26,8 +33,10 @@ export function App() {
         <div key={fileName}>
           <ExportBar profile={profile} fileName={fileName} />
           <ProfileView profile={profile} />
-          <Charts profile={profile} />
-          <SqlBox profile={profile} />
+          <Suspense fallback={<p>Loading charts and SQL…</p>}>
+            <Charts profile={profile} />
+            <SqlBox profile={profile} />
+          </Suspense>
         </div>
       )}
     </main>

@@ -10,7 +10,7 @@ Column profiling, quality findings with evidence queries, charts, correlation, a
 
 ## Limits
 
-UTF-8 files. Only yyyy-mm-dd is read as a date. SQL results stop at 1,000 rows. Large-file limit not yet measured.
+UTF-8 files. Only yyyy-mm-dd is read as a date. SQL results stop at 1,000 rows. A generated file of 500,000 rows and 3 columns loaded in about 4 seconds in one manual test. Wider files will take longer.
 
 ## Run
 
