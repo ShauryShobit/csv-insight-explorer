@@ -1,3 +1,4 @@
+import { Section } from '../../lib/Section';
 import { sql } from '@codemirror/lang-sql';
 import { basicSetup, EditorView } from 'codemirror';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -79,8 +80,7 @@ export function SqlBox({ profile }: { profile: Profile }) {
   }, [rows]);
 
   return (
-    <section className="mt-8">
-      <h2 className="text-xl font-bold">SQL</h2>
+    <Section title="SQL">
       <p className="text-sm">
         The table is named <code>data</code>. Columns:{' '}
         {profile.columns.map((c) => `${c.name} (${c.type})`).join(', ')}
@@ -136,6 +136,6 @@ export function SqlBox({ profile }: { profile: Profile }) {
       )}
       {chart && <EChart option={chart} label="Chart of the query result" />}
       {headers.length > 0 && <ResultTable headers={headers} rows={rows!} />}
-    </section>
+    </Section>
   );
 }
