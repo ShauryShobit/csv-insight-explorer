@@ -3,7 +3,7 @@ import { useStore } from './store';
 export function Dropzone() {
   const load = useStore((s) => s.load);
   const take = (files: FileList | null) => {
-    if (files?.[0]) void load(files[0]);
+    if (files?.length) void load([...files]);
   };
   return (
     <label
@@ -14,9 +14,10 @@ export function Dropzone() {
         take(e.dataTransfer.files);
       }}
     >
-      Drop a CSV here, or press to choose one
+      Drop CSV files here, or press to choose
       <input
         type="file"
+        multiple
         accept=".csv,.tsv,.txt"
         className="sr-only"
         onChange={(e) => {

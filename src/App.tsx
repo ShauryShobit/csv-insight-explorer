@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { ExportBar } from './features/export/ExportBar';
+import { FileBar } from './features/join/FileBar';
 import { ProfileView } from './features/profile/ProfileView';
 import { Dropzone } from './features/upload/Dropzone';
 import { useStore } from './features/upload/store';
@@ -29,6 +30,7 @@ export function App() {
           Cancel
         </button>
       )}
+      {status === 'done' && <FileBar />}
       {profile && (
         <div key={fileName}>
           <ExportBar profile={profile} fileName={fileName} />
