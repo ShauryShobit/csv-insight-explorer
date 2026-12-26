@@ -1,1 +1,10 @@
 @import 'tailwindcss';
+
+/* Follows the system light or dark setting. */
+:root {
+  color-scheme: light dark;
+}
+body {
+  background: Canvas;
+  color: CanvasText;
+}

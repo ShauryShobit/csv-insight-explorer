@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { loadAndProfile, stopDatabase } from '../../workers/duckdb.worker';
+import type { Target } from '../profile/types';
+import { changeType, loadAndProfile, stopDatabase } from '../../workers/duckdb.worker';
 import type { Profile } from '../profile/profile';
 
 interface State {
@@ -9,6 +10,8 @@ interface State {
   profile?: Profile;
   load: (file: File) => Promise<void>;
   cancel: () => void;
+  typeError: string;
+  setType: (name: string, target: Target) => Promise<void>;
 }
 
 // Raised on cancel, so a stopped load cannot overwrite the screen later.
@@ -18,6 +21,17 @@ export const useStore = create<State>((set, get) => ({
   status: 'idle',
   fileName: '',
   message: '',
+  typeError: '',
+  setType: async (name, target) => {
+    const mine = run;
+    set({ typeError: '' });
+    try {
+      const profile = await changeType(name, target);
+      if (mine === run) set({ profile });
+    } catch (error) {
+      if (mine === run) set({ typeError: error instanceof Error ? error.message : '' });
+    }
+  },
   cancel: () => {
     run++;
     void stopDatabase();
@@ -36,7 +50,13 @@ export const useStore = create<State>((set, get) => ({
       !window.confirm('This file is large and may run slowly. Continue?')
     )
       return;
-    set({ status: 'loading', fileName: file.name, message: '', profile: undefined });
+    set({
+      typeError: '',
+      status: 'loading',
+      fileName: file.name,
+      message: '',
+      profile: undefined,
+    });
     const mine = ++run;
     try {
       const profile = await loadAndProfile(file);

@@ -3,12 +3,14 @@ import * as duckdb from '@duckdb/duckdb-wasm';
 import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import wasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import { profileTable, type Profile, type Row } from '../features/profile/profile';
+import { applyTypes, type Overrides, type Target } from '../features/profile/types';
 import { decode, loadSql } from '../features/upload/readFile';
 
 let db: duckdb.AsyncDuckDB | undefined;
 let connection: duckdb.AsyncDuckDBConnection | undefined;
 let current: File | undefined;
 let abort: (() => void) | undefined;
+let overrides: Overrides = {};
 
 export async function runQuery(sql: string): Promise<Row[]> {
   if (!connection) throw new Error('Load a file first.');
@@ -30,13 +32,23 @@ async function open(file: File) {
   await next.registerFileText('input.csv', decode(await file.arrayBuffer()));
   connection = await next.connect();
   await runQuery(loadSql('input.csv'));
+  await runQuery('CREATE TABLE raw AS SELECT * FROM data');
+  await applyTypes(runQuery, overrides);
   // From here on, queries cannot reach files or the network.
   await runQuery('SET enable_external_access = false');
 }
 
 export async function loadAndProfile(file: File): Promise<Profile> {
   current = file;
+  overrides = {};
   await open(file);
+  return profileTable(runQuery);
+}
+
+export async function changeType(name: string, target: Target): Promise<Profile> {
+  const next = { ...overrides, [name]: target };
+  await applyTypes(runQuery, next);
+  overrides = next;
   return profileTable(runQuery);
 }
 

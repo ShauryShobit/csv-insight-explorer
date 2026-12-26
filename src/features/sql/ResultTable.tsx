@@ -20,7 +20,7 @@ export function ResultTable({ headers, rows }: { headers: string[]; rows: Row[] 
   return (
     <div ref={box} tabIndex={0} className="max-h-96 overflow-auto">
       <table className="text-left text-sm" aria-rowcount={rows.length + 1}>
-        <thead className="sticky top-0 bg-white">
+        <thead className="sticky top-0 bg-[Canvas]">
           <tr>
             {headers.map((h) => (
               <th key={h} className="border-b p-2">

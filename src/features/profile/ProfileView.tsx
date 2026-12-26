@@ -1,6 +1,8 @@
 import { formatNumber, formatPercent } from '../../lib/format';
+import { useStore } from '../upload/store';
 import type { Profile } from './profile';
 import { qualityFlags } from './quality';
+import { targets, type Target } from './types';
 
 const show = (value: number | string) =>
   typeof value === 'number' ? formatNumber(value) : value;
@@ -8,6 +10,7 @@ const show = (value: number | string) =>
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` : text);
 
 export function ProfileView({ profile }: { profile: Profile }) {
+  const { setType, typeError } = useStore();
   return (
     <section className="mt-6">
       <p className="font-semibold">
@@ -28,6 +31,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
         ))}
       </ul>
       <h2 className="mt-4 text-xl font-bold">Columns</h2>
+      <p role="alert">{typeError}</p>
       <div className="overflow-x-auto">
         <table className="mt-2 w-full text-left text-sm">
           <thead>
@@ -47,7 +51,24 @@ export function ProfileView({ profile }: { profile: Profile }) {
                 <th scope="row" className="p-2">
                   {c.name}
                 </th>
-                <td className="p-2">{c.type}</td>
+                <td className="p-2">
+                  <div>{c.type}</div>
+                  <select
+                    aria-label={`Change type of ${c.name}`}
+                    className="rounded border bg-transparent text-xs print:hidden"
+                    value=""
+                    onChange={(e) => void setType(c.name, e.target.value as Target)}
+                  >
+                    <option value="" disabled>
+                      Change…
+                    </option>
+                    {Object.entries(targets).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </td>
                 <td className="p-2">{formatPercent(c.nulls, profile.rows)}</td>
                 <td className="p-2">{formatNumber(c.distinct)}</td>
                 <td className="p-2">

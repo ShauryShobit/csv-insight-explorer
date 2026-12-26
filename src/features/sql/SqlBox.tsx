@@ -101,7 +101,7 @@ export function SqlBox({ profile }: { profile: Profile }) {
           </button>
         ))}
       </div>
-      <div ref={host} className="mt-2 rounded border" />
+      <div ref={host} className="mt-2 rounded border bg-white text-black" />
       <button
         type="button"
         className="mt-2 rounded border px-4 py-1 font-semibold"

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { decode, loadSql } from '../upload/readFile';
+import { applyTypes } from './types';
 import { profileTable, type Row } from './profile';
 
 const require = createRequire(import.meta.url);
@@ -72,5 +73,13 @@ describe('profileTable', () => {
     expect(nulls.columns[1]!.nulls).toBe(check!.n);
     expect((await load('mixed_types')).columns[0]!.numberLike).toBe(3);
     expect((await load('dates_ambiguous')).columns[0]!.type).toBe('text');
+
+    await load('dates_ambiguous');
+    await query('CREATE OR REPLACE TABLE raw AS SELECT * FROM data');
+    await applyTypes(query, { d: 'dmy' });
+    expect((await profileTable(query)).columns[0]!.stats.min).toBe('2026-02-01');
+    await applyTypes(query, { d: 'mdy' });
+    expect((await profileTable(query)).columns[0]!.stats.min).toBe('2026-01-02');
+    await expect(applyTypes(query, { d: 'integer' })).rejects.toThrow('2 values');
   }, 30000);
 });

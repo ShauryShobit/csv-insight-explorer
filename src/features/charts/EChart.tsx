@@ -16,9 +16,14 @@ register([
 export function EChart({ option, label }: { option: EChartsCoreOption; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const chart = init(ref.current);
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const chart = init(ref.current, dark ? 'dark' : undefined);
     // richText keeps cell values from the file from being read as HTML.
-    chart.setOption({ ...option, tooltip: { renderMode: 'richText' } });
+    chart.setOption({
+      ...option,
+      backgroundColor: 'transparent',
+      tooltip: { renderMode: 'richText' },
+    });
     const resize = () => chart.resize();
     window.addEventListener('resize', resize);
     return () => {
