@@ -1,3 +1,4 @@
+import { Section } from '../../lib/Section';
 import { formatPercent } from '../../lib/format';
 import { useStore } from '../upload/store';
 import { quote } from '../charts/data';
@@ -35,20 +36,23 @@ export function FileBar() {
       {files.length > 1 && (
         <>
           <p className="mt-2 text-sm">Tables for the SQL box: {tables.join(', ')}</p>
-          <h2 className="mt-3 text-xl font-bold">Possible joins</h2>
-          {joins.length === 0 && <p className="text-sm">No likely join key was found.</p>}
-          <ul className="list-disc pl-5">
-            {joins.map((j) => (
-              <li key={`${j.from}.${j.column}.${j.to}.${j.key}`}>
-                {j.from}.{j.column} → {j.to}.{j.key}: {formatPercent(j.match, 1)} of
-                distinct values match
-                <code className="block text-sm break-all">
-                  SELECT * FROM {quote(j.from)} AS a LEFT JOIN {quote(j.to)} AS b ON a.
-                  {quote(j.column)} = b.{quote(j.key)}
-                </code>
-              </li>
-            ))}
-          </ul>
+          <Section title={`Possible joins (${joins.length})`}>
+            {joins.length === 0 && (
+              <p className="text-sm">No likely join key was found.</p>
+            )}
+            <ul className="list-disc pl-5">
+              {joins.map((j) => (
+                <li key={`${j.from}.${j.column}.${j.to}.${j.key}`}>
+                  {j.from}.{j.column} → {j.to}.{j.key}: {formatPercent(j.match, 1)} of
+                  distinct values match
+                  <code className="block text-sm break-all">
+                    SELECT * FROM {quote(j.from)} AS a LEFT JOIN {quote(j.to)} AS b ON a.
+                    {quote(j.column)} = b.{quote(j.key)}
+                  </code>
+                </li>
+              ))}
+            </ul>
+          </Section>
         </>
       )}
     </section>

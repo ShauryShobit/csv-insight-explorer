@@ -24,10 +24,11 @@ export function EChart({ option, label }: { option: EChartsCoreOption; label: st
       backgroundColor: 'transparent',
       tooltip: { renderMode: 'richText' },
     });
-    const resize = () => chart.resize();
-    window.addEventListener('resize', resize);
+    // Also fires when a collapsed section is opened again.
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(ref.current!);
     return () => {
-      window.removeEventListener('resize', resize);
+      observer.disconnect();
       chart.dispose();
     };
   }, [option]);

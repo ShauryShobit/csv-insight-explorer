@@ -1,3 +1,4 @@
+import { Section } from '../../lib/Section';
 import { useEffect, useMemo, useState } from 'react';
 import { runQuery } from '../../workers/duckdb.worker';
 import type { Profile } from '../profile/profile';
@@ -65,36 +66,36 @@ export function Charts({ profile }: { profile: Profile }) {
 
   if (!column) return null;
   return (
-    <section className="mt-8">
-      <h2 className="text-xl font-bold">Charts</h2>
-      <label className="mt-2 block">
-        Column{' '}
-        <select
-          className="border p-1"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        >
-          {chartable.map((c) => (
-            <option key={c.name}>{c.name}</option>
-          ))}
-        </select>
-      </label>
-      {option && series && <EChart option={option} label={`Row counts for ${name}`} />}
-      <p className="text-sm">
-        {column.type === 'text'
-          ? 'Ten most common values.'
-          : 'Row counts per range or month.'}
-        {column.excluded > 0 && ` ${column.excluded} values of -1 are left out.`}
-      </p>
+    <>
+      <Section title="Charts">
+        <label className="mt-2 block">
+          Column{' '}
+          <select
+            className="border p-1"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          >
+            {chartable.map((c) => (
+              <option key={c.name}>{c.name}</option>
+            ))}
+          </select>
+        </label>
+        {option && series && <EChart option={option} label={`Row counts for ${name}`} />}
+        <p className="text-sm">
+          {column.type === 'text'
+            ? 'Ten most common values.'
+            : 'Row counts per range or month.'}
+          {column.excluded > 0 && ` ${column.excluded} values of -1 are left out.`}
+        </p>
+      </Section>
       {names.length > 1 && heat && (
-        <>
-          <h3 className="mt-6 font-bold">Correlation (Pearson r)</h3>
+        <Section title="Correlation (Pearson r)">
           <EChart option={heat} label={`Correlation between ${names.join(', ')}`} />
           <p className="text-sm">
             Near 1 or -1 means a strong straight-line link. It does not show cause.
           </p>
-        </>
+        </Section>
       )}
-    </section>
+    </>
   );
 }
